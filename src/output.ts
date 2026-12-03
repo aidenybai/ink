@@ -263,7 +263,8 @@ export default class Output {
 		clip: Clip | undefined,
 	): void {
 		const {text, transformers} = operation;
-		let {x, y} = operation;
+		const {x} = operation;
+		let {y} = operation;
 		const lineCount = countLines(text);
 		if (
 			y + lineCount <= 0 ||
@@ -289,25 +290,11 @@ export default class Output {
 
 			// If text is positioned outside of clipping area altogether,
 			// skip to the next operation to avoid unnecessary calculations
-			if (shouldClipHorizontally) {
+			if (shouldClipHorizontally && transformers.length === 0) {
 				const width = this.caches.getWidestLine(text);
 
 				if (x + width < clip.x1! || x > clip.x2!) {
 					return;
-				}
-			}
-
-			if (shouldClipHorizontally) {
-				lines = lines.map(line => {
-					const from = x < clip.x1! ? clip.x1! - x : 0;
-					const width = this.caches.getStringWidth(line);
-					const to = x + width > clip.x2! ? clip.x2! - x : width;
-
-					return this.sliceLineToColumns(line, from, to);
-				});
-
-				if (x < clip.x1!) {
-					x = clip.x1!;
 				}
 			}
 
@@ -341,14 +328,22 @@ export default class Output {
 				line = this.caches.getSanitizedLine(line);
 			}
 
+			let offsetX = x;
+			// Transforms can change the line's width, so clip their final output.
+			if (typeof clip?.x1 === 'number' && typeof clip.x2 === 'number') {
+				const from = Math.max(0, clip.x1 - x);
+				const width = this.caches.getStringWidth(line);
+				const to = Math.min(width, clip.x2 - x);
+				line = this.sliceLineToColumns(line, from, to);
+				offsetX = Math.max(x, clip.x1);
+			}
+
 			const characters = this.caches.getStyledChars(line);
 
 			// Nothing to write (e.g. line was clipped away).
 			if (characters.length === 0) {
 				continue;
 			}
-
-			let offsetX = x;
 
 			// Wide characters (e.g. CJK) occupy two cells: a leading
 			// cell with the character and a trailing placeholder with

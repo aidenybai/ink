@@ -36,6 +36,46 @@ test('vertical clipping preserves Transform line indices', (t: TestContext) => {
 	t.assert.strictEqual(output, '11\n22');
 });
 
+test('horizontal clipping contains expanded Transform output', (t: TestContext) => {
+	const output = renderToString(
+		<Box width={5} overflowX="hidden" borderStyle="round">
+			<Transform transform={line => line + 'extra'}>
+				<Text>abc</Text>
+			</Transform>
+		</Box>,
+	);
+
+	t.assert.strictEqual(output, box('abc'));
+});
+
+test('horizontal clipping follows a Transform that shortens its input', (t: TestContext) => {
+	const output = renderToString(
+		<Box width={3} overflowX="hidden" contentOffsetX={2}>
+			<Box width={8} flexShrink={0}>
+				<Transform transform={line => line.slice(2)}>
+					<Text>abcdefgh</Text>
+				</Transform>
+			</Box>
+		</Box>,
+	);
+
+	t.assert.strictEqual(output, 'efg');
+});
+
+test('Transform output can reach a clip from an offscreen origin', (t: TestContext) => {
+	const output = renderToString(
+		<Box width={3} overflowX="hidden" contentOffsetX={4}>
+			<Box width={8} flexShrink={0}>
+				<Transform transform={line => line + 'cdefgh'}>
+					<Text>ab</Text>
+				</Transform>
+			</Box>
+		</Box>,
+	);
+
+	t.assert.strictEqual(output, 'efg');
+});
+
 test('overflowX - single text node in a box inside overflow container', (t: TestContext) => {
 	const output = renderToString(
 		<Box width={6} overflowX="hidden">
